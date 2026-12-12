@@ -1,0 +1,6 @@
+{
+  "name": "MarkDesk — Markdown Muharrir",
+  "description": "Kompyuter uchun MD fayllarni yozish, tahrirlash, jonli ko'rish va lokal xotiraga hamda kompyuter diskiga saqlash imkonini beruvchi professional ilova.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
