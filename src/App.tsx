@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   FolderOpen,
   History,
+  Layers,
   Menu,
   MonitorDown,
   Moon,
@@ -20,16 +21,19 @@ import { HistoryModal } from './components/HistoryModal';
 import { PresentationModal } from './components/PresentationModal';
 import { PreviewPane } from './components/PreviewPane';
 import { Sidebar } from './components/Sidebar';
+import { SlideStudioPane } from './components/SlideStudioPane';
 import { TemplatesModal } from './components/TemplatesModal';
 import { Toolbar } from './components/Toolbar';
 import { WindowsExeModal } from './components/WindowsExeModal';
 import type {
+  BackdropStyle,
   DocSnapshot,
   DocTemplate,
   FormatAction,
   MarkdownDoc,
   PreviewLayout,
   ProseFont,
+  ProseSize,
   ThemeMode,
   ViewMode,
 } from './types/markdown';
@@ -44,6 +48,7 @@ import {
   computeStats,
   extractOutline,
   insertMarkdownTable,
+  insertSnippet,
   parseMarkdown,
   toggleTaskCheckbox,
 } from './utils/markdown';
@@ -55,8 +60,10 @@ import {
   exportDocumentHtml,
   exportDocumentWord,
   loadActiveDocId,
+  loadBackdropStyle,
   loadPreviewLayout,
   loadProseFont,
+  loadProseSize,
   loadStoredDocs,
   loadTheme,
   loadViewMode,
@@ -64,9 +71,11 @@ import {
   openDiskFolder,
   releaseDiskHandle,
   saveActiveDocId,
+  saveBackdropStyle,
   saveDocToDisk,
   savePreviewLayout,
   saveProseFont,
+  saveProseSize,
   saveStoredDocs,
   saveTheme,
   saveViewMode,
@@ -75,19 +84,31 @@ import {
 const MAX_UNDO_HISTORY = 60;
 const MAX_SNAPSHOTS = 15;
 
+const LIGHT_WALLPAPER = '/src/assets/images/wallpaper_glass_light_1797099561210.jpg';
+const DARK_WALLPAPER = '/src/assets/images/wallpaper_glass_dark_1797099561712.jpg';
+
+const BACKDROP_LABELS: Record<BackdropStyle, string> = {
+  'glass-image': 'Muzli oyna',
+  mesh: 'Rangli tuman',
+  transparent: 'Butkul shaffof',
+};
+
 export default function App() {
   const [docs, setDocs] = useState<MarkdownDoc[]>(() => loadStoredDocs());
   const [activeDocId, setActiveDocId] = useState<string>(() => loadActiveDocId(loadStoredDocs()));
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadViewMode());
   const [proseFont, setProseFont] = useState<ProseFont>(() => loadProseFont());
+  const [proseSize, setProseSize] = useState<ProseSize>(() => loadProseSize());
   const [previewLayout, setPreviewLayout] = useState<PreviewLayout>(() => loadPreviewLayout());
+  const [backdropStyle, setBackdropStyle] = useState<BackdropStyle>(() => loadBackdropStyle());
   const [isSidebarOpenMobile, setIsSidebarOpenMobile] = useState(false);
   const [showFindBar, setShowFindBar] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [showExeModal, setShowExeModal] = useState(false);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
   const [showPresentationModal, setShowPresentationModal] = useState(false);
+  const [presentationStartIndex, setPresentationStartIndex] = useState(0);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
   const [statusNotice, setStatusNotice] = useState<string>('');
@@ -141,8 +162,22 @@ export default function App() {
   }, [proseFont]);
 
   useEffect(() => {
+    saveProseSize(proseSize);
+  }, [proseSize]);
+
+  useEffect(() => {
     savePreviewLayout(previewLayout);
   }, [previewLayout]);
+
+  useEffect(() => {
+    saveBackdropStyle(backdropStyle);
+  }, [backdropStyle]);
+
+  useEffect(() => {
+    if (activeFileKind !== 'markdown' && viewMode === 'slides') {
+      setViewMode('split');
+    }
+  }, [activeFileKind, viewMode]);
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
@@ -252,7 +287,11 @@ export default function App() {
     const nextDoc = createDocFromTemplate(docs, template);
     setDocs((prev) => [nextDoc, ...prev]);
     setActiveDocId(nextDoc.id);
-    if (viewMode === 'preview') setViewMode('split');
+    if (template.isPresentation) {
+      setViewMode('slides');
+    } else if (viewMode === 'preview' || viewMode === 'slides') {
+      setViewMode('split');
+    }
     showNotice(`"${nextDoc.name}" shablondan yaratildi`);
     requestAnimationFrame(() => textareaRef.current?.focus());
   };
@@ -425,7 +464,7 @@ export default function App() {
   };
 
   const handleFormat = (action: FormatAction) => {
-    if (!activeDoc || viewMode === 'preview') return;
+    if (!activeDoc || viewMode === 'preview' || viewMode === 'slides') return;
     const el = textareaRef.current;
     const start = el ? el.selectionStart : activeDoc.content.length;
     const end = el ? el.selectionEnd : activeDoc.content.length;
@@ -441,8 +480,26 @@ export default function App() {
     });
   };
 
+  const handleInsertSection = (snippet: string) => {
+    if (!activeDoc || viewMode === 'preview' || viewMode === 'slides') return;
+    const el = textareaRef.current;
+    const start = el ? el.selectionStart : activeDoc.content.length;
+    const end = el ? el.selectionEnd : activeDoc.content.length;
+
+    const result = insertSnippet(activeDoc.content, start, end, snippet);
+    updateActiveContent(result.text);
+    showNotice('Bo‘lim qo‘shildi');
+
+    requestAnimationFrame(() => {
+      if (!textareaRef.current) return;
+      textareaRef.current.focus();
+      textareaRef.current.selectionStart = result.selectionStart;
+      textareaRef.current.selectionEnd = result.selectionEnd;
+    });
+  };
+
   const handleInsertCustomTable = (rows: number, cols: number) => {
-    if (!activeDoc || viewMode === 'preview') return;
+    if (!activeDoc || viewMode === 'preview' || viewMode === 'slides') return;
     const el = textareaRef.current;
     const start = el ? el.selectionStart : activeDoc.content.length;
     const end = el ? el.selectionEnd : activeDoc.content.length;
@@ -556,7 +613,7 @@ export default function App() {
 
   const handlePrint = () => {
     setShowExportMenu(false);
-    if (viewMode === 'editor') {
+    if (viewMode === 'editor' || viewMode === 'slides') {
       setViewMode('preview');
       requestAnimationFrame(() => window.print());
     } else {
@@ -564,8 +621,43 @@ export default function App() {
     }
   };
 
+  const cycleBackdrop = () => {
+    const order: BackdropStyle[] = ['glass-image', 'mesh', 'transparent'];
+    const next = order[(order.indexOf(backdropStyle) + 1) % order.length];
+    setBackdropStyle(next);
+    showNotice(`Fon: ${BACKDROP_LABELS[next]}`);
+  };
+
+  const stageBgClass =
+    backdropStyle === 'transparent'
+      ? theme === 'dark'
+        ? 'backdrop-clear-dark'
+        : 'backdrop-clear-light'
+      : theme === 'dark'
+        ? 'backdrop-mesh-dark'
+        : 'backdrop-mesh-light';
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-neutral-50 text-neutral-900 dark:bg-[#0D1117] dark:text-[#E6EDF3]">
+    <div
+      className={`relative flex h-screen flex-col gap-2.5 overflow-hidden p-2 text-neutral-900 sm:p-3 dark:text-slate-100 ${stageBgClass}`}
+    >
+      {/* Translucent Ambient Desktop Backdrop */}
+      {backdropStyle === 'glass-image' && (
+        <div className="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+          <img
+            src={theme === 'dark' ? DARK_WALLPAPER : LIGHT_WALLPAPER}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="h-full w-full scale-105 object-cover opacity-90 blur-xs"
+          />
+          <div
+            className={`absolute inset-0 ${
+              theme === 'dark' ? 'bg-slate-950/35' : 'bg-white/20'
+            }`}
+          />
+        </div>
+      )}
+
       <input
         ref={fileInputRef}
         type="file"
@@ -583,26 +675,26 @@ export default function App() {
         aria-hidden="true"
       />
 
-      {/* Top Application Bar */}
-      <header className="no-print flex h-13 shrink-0 items-center justify-between gap-4 border-b border-neutral-200 bg-white px-3 dark:border-[#30363D] dark:bg-[#161B22] sm:px-4">
+      {/* Floating Top Application Bar */}
+      <header className="glass-chrome no-print relative z-20 flex h-12 shrink-0 items-center justify-between gap-4 rounded-2xl px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={() => setIsSidebarOpenMobile(true)}
             aria-label="Fayllar panelini ochish"
-            className="rounded-md p-1.5 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-[#21262D] dark:hover:text-white lg:hidden"
+            className="rounded-lg p-1.5 text-neutral-700 hover:bg-black/6 hover:text-neutral-950 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white lg:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <span className="text-base font-bold tracking-tight text-neutral-900 whitespace-nowrap shrink-0 dark:text-white">
+          <span className="text-base font-bold tracking-tight text-neutral-950 whitespace-nowrap shrink-0 dark:text-white">
             MarkDesk
           </span>
 
           {activeDoc && (
-            <div className="hidden min-w-0 items-center gap-2 text-xs text-neutral-500 sm:flex dark:text-neutral-400">
+            <div className="hidden min-w-0 items-center gap-2 text-xs text-neutral-600 sm:flex dark:text-neutral-300">
               <span aria-hidden="true">/</span>
-              <span className="max-w-44 truncate font-medium text-neutral-800 dark:text-neutral-200">
+              <span className="max-w-44 truncate font-medium text-neutral-900 dark:text-neutral-100">
                 {activeDoc.name}
               </span>
               <span aria-hidden="true">·</span>
@@ -620,8 +712,19 @@ export default function App() {
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
+            onClick={cycleBackdrop}
+            aria-label={`Orqa fon rejimi: ${BACKDROP_LABELS[backdropStyle]}`}
+            title="Orqa fon shaffofligini o‘zgartirish"
+            className="hidden items-center gap-1.5 rounded-xl border border-black/10 bg-white/55 px-2.5 py-1.5 text-xs font-medium text-neutral-800 whitespace-nowrap transition-colors hover:bg-white/85 dark:border-white/12 dark:bg-slate-800/60 dark:text-neutral-100 dark:hover:bg-slate-800 lg:flex"
+          >
+            <Layers className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <span>{BACKDROP_LABELS[backdropStyle]}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowTemplatesModal(true)}
-            className="hidden items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-neutral-100 dark:border-[#30363D] dark:bg-[#0D1117] dark:text-neutral-200 dark:hover:bg-[#21262D] md:flex"
+            className="hidden items-center gap-1.5 rounded-xl border border-black/10 bg-white/55 px-2.5 py-1.5 text-xs font-medium text-neutral-800 whitespace-nowrap transition-colors hover:bg-white/85 dark:border-white/12 dark:bg-slate-800/60 dark:text-neutral-100 dark:hover:bg-slate-800 md:flex"
           >
             <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
             <span>Shablonlar</span>
@@ -630,7 +733,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setShowExeModal(true)}
-            className="hidden items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-neutral-100 dark:border-[#30363D] dark:bg-[#0D1117] dark:text-neutral-200 dark:hover:bg-[#21262D] lg:flex"
+            className="hidden items-center gap-1.5 rounded-xl border border-black/10 bg-white/55 px-2.5 py-1.5 text-xs font-medium text-neutral-800 whitespace-nowrap transition-colors hover:bg-white/85 dark:border-white/12 dark:bg-slate-800/60 dark:text-neutral-100 dark:hover:bg-slate-800 xl:flex"
           >
             <MonitorDown className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Windows .EXE</span>
@@ -644,7 +747,7 @@ export default function App() {
               aria-expanded={showExportMenu}
               aria-haspopup="menu"
               aria-label="Eksport va qo'shimcha amallar"
-              className="flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-neutral-50 disabled:opacity-40 dark:border-[#30363D] dark:bg-[#21262D] dark:text-neutral-200 dark:hover:bg-[#30363D]"
+              className="flex items-center gap-1.5 rounded-xl border border-black/10 bg-white/65 px-2.5 py-1.5 text-xs font-medium text-neutral-800 whitespace-nowrap transition-colors hover:bg-white disabled:opacity-40 dark:border-white/12 dark:bg-slate-800/70 dark:text-neutral-100 dark:hover:bg-slate-800"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Eksport</span>
@@ -654,13 +757,13 @@ export default function App() {
               <div
                 role="menu"
                 aria-label="Eksport variantlari"
-                className="absolute right-0 z-50 mt-1.5 w-56 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg dark:border-[#30363D] dark:bg-[#161B22]"
+                className="glass-chrome absolute right-0 z-50 mt-2 w-60 rounded-xl p-1.5 shadow-2xl"
               >
                 <button
                   type="button"
                   role="menuitem"
                   onClick={handleDownloadOriginal}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#21262D]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Asl formatda ({activeDoc?.name})</span>
@@ -669,7 +772,7 @@ export default function App() {
                   type="button"
                   role="menuitem"
                   onClick={handleDownloadWord}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#21262D]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Microsoft Word (.doc)</span>
@@ -678,7 +781,7 @@ export default function App() {
                   type="button"
                   role="menuitem"
                   onClick={handleDownloadHtml}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#21262D]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10"
                 >
                   <FileCode className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>HTML sahifa sifatida</span>
@@ -690,7 +793,7 @@ export default function App() {
                     setShowExportMenu(false);
                     handleSave(true);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#21262D]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10"
                 >
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Boshqa nom bilan saqlash</span>
@@ -699,13 +802,26 @@ export default function App() {
                   type="button"
                   role="menuitem"
                   onClick={handlePrint}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#21262D]"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10"
                 >
                   <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Chop etish / PDF</span>
                 </button>
 
-                <div className="my-1 border-t border-neutral-200 dark:border-[#30363D] lg:hidden" />
+                <div className="my-1 border-t border-black/8 dark:border-white/10 xl:hidden" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    cycleBackdrop();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10 lg:hidden"
+                >
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Orqa fon: {BACKDROP_LABELS[backdropStyle]}</span>
+                </button>
 
                 <button
                   type="button"
@@ -714,7 +830,7 @@ export default function App() {
                     setShowExportMenu(false);
                     setShowTemplatesModal(true);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#21262D] md:hidden"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10 md:hidden"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Shablonlar galereyasi</span>
@@ -726,9 +842,10 @@ export default function App() {
                     role="menuitem"
                     onClick={() => {
                       setShowExportMenu(false);
+                      setPresentationStartIndex(0);
                       setShowPresentationModal(true);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#21262D] sm:hidden"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10 sm:hidden"
                   >
                     <Presentation className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Taqdimot rejimi</span>
@@ -742,7 +859,7 @@ export default function App() {
                     setShowExportMenu(false);
                     setShowHistoryModal(true);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#21262D] sm:hidden"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10 sm:hidden"
                 >
                   <History className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Versiyalar tarixi</span>
@@ -755,7 +872,7 @@ export default function App() {
                     setShowExportMenu(false);
                     setShowExeModal(true);
                   }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-[#21262D] lg:hidden"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-neutral-800 hover:bg-black/6 dark:text-neutral-100 dark:hover:bg-white/10 xl:hidden"
                 >
                   <MonitorDown className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Windows .EXE</span>
@@ -769,7 +886,7 @@ export default function App() {
             onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
             aria-label={theme === 'light' ? "Qorong'i mavzuga o'tish" : "Yorug' mavzuga o'tish"}
             title={theme === 'light' ? "Qorong'i mavzu" : "Yorug' mavzu"}
-            className="rounded-lg border border-neutral-200 bg-white p-1.5 text-neutral-700 transition-colors hover:bg-neutral-50 dark:border-[#30363D] dark:bg-[#21262D] dark:text-neutral-200 dark:hover:bg-[#30363D]"
+            className="rounded-xl border border-black/10 bg-white/65 p-1.5 text-neutral-800 transition-colors hover:bg-white dark:border-white/12 dark:bg-slate-800/70 dark:text-neutral-100 dark:hover:bg-slate-800"
           >
             {theme === 'light' ? (
               <Moon className="h-4 w-4" aria-hidden="true" />
@@ -782,7 +899,7 @@ export default function App() {
             type="button"
             onClick={() => handleSave(false)}
             disabled={!activeDoc}
-            className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white whitespace-nowrap transition-colors hover:bg-blue-700 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-medium text-white whitespace-nowrap transition-colors hover:bg-blue-700 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Saqlash</span>
@@ -790,8 +907,8 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Workspace */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      {/* Floating Main Workspace */}
+      <div className="relative z-10 flex min-h-0 flex-1 gap-2.5 overflow-hidden">
         <div className="no-print flex">
           <Sidebar
             docs={docs}
@@ -811,20 +928,20 @@ export default function App() {
           />
         </div>
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="flex min-w-0 flex-1 flex-col gap-2.5 overflow-hidden">
           {!activeDoc ? (
-            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-              <h1 className="text-lg font-semibold text-neutral-900 dark:text-white">
+            <div className="glass-window flex flex-1 flex-col items-center justify-center rounded-2xl p-8 text-center">
+              <h1 className="text-lg font-semibold text-neutral-950 dark:text-white">
                 Ochiq hujjat mavjud emas
               </h1>
-              <p className="mt-1.5 max-w-md text-sm text-neutral-500 dark:text-neutral-400">
+              <p className="mt-1.5 max-w-md text-sm text-neutral-600 dark:text-neutral-300">
                 Yangi hujjat yarating, tayyor shablon tanlang yoki kompyuteringiz xotirasidagi istalgan faylni oching.
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
                   onClick={handleCreateDoc}
-                  className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700"
+                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700"
                 >
                   <FilePlus2 className="h-4 w-4" aria-hidden="true" />
                   <span>Yangi hujjat</span>
@@ -832,7 +949,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowTemplatesModal(true)}
-                  className="flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 dark:border-[#30363D] dark:bg-[#21262D] dark:text-neutral-200 dark:hover:bg-[#30363D]"
+                  className="flex items-center gap-1.5 rounded-xl border border-black/10 bg-white/75 px-4 py-2 text-xs font-medium text-neutral-800 transition-colors hover:bg-white dark:border-white/12 dark:bg-slate-800/75 dark:text-neutral-100"
                 >
                   <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                   <span>Shablondan boshlash</span>
@@ -840,7 +957,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleOpenDiskFile}
-                  className="flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 dark:border-[#30363D] dark:bg-[#21262D] dark:text-neutral-200 dark:hover:bg-[#30363D]"
+                  className="flex items-center gap-1.5 rounded-xl border border-black/10 bg-white/75 px-4 py-2 text-xs font-medium text-neutral-800 transition-colors hover:bg-white dark:border-white/12 dark:bg-slate-800/75 dark:text-neutral-100"
                 >
                   <FolderOpen className="h-4 w-4" aria-hidden="true" />
                   <span>Kompyuterdan ochish</span>
@@ -853,6 +970,7 @@ export default function App() {
                 <Toolbar
                   fileKind={activeFileKind}
                   onFormat={handleFormat}
+                  onInsertSection={handleInsertSection}
                   onInsertCustomTable={handleInsertCustomTable}
                   onInsertImage={() => imageInputRef.current?.click()}
                   onFormatJson={handleFormatJson}
@@ -863,70 +981,86 @@ export default function App() {
                   viewMode={viewMode}
                   onChangeViewMode={setViewMode}
                   proseFont={proseFont}
-                  onToggleProseFont={() =>
-                    setProseFont((prev) => (prev === 'sans' ? 'serif' : 'sans'))
-                  }
+                  onChangeProseFont={setProseFont}
+                  proseSize={proseSize}
+                  onChangeProseSize={setProseSize}
                   previewLayout={previewLayout}
                   onTogglePreviewLayout={() =>
                     setPreviewLayout((prev) => (prev === 'fluid' ? 'a4' : 'fluid'))
                   }
                   showFindBar={showFindBar}
                   onToggleFindBar={() => setShowFindBar((prev) => !prev)}
-                  onOpenPresentation={() => setShowPresentationModal(true)}
+                  onOpenPresentation={() => {
+                    setPresentationStartIndex(0);
+                    setShowPresentationModal(true);
+                  }}
                   onOpenHistory={() => setShowHistoryModal(true)}
                 />
               </div>
 
-              <div className="flex min-h-0 flex-1 overflow-hidden">
-                {(viewMode === 'editor' || viewMode === 'split') && (
-                  <div
-                    className={`no-print flex min-h-0 flex-col ${
-                      viewMode === 'split'
-                        ? 'w-full border-r border-neutral-200 dark:border-[#30363D] md:w-1/2'
-                        : 'w-full'
-                    }`}
-                  >
-                    <EditorPane
-                      content={activeDoc.content}
-                      onChange={(next) => updateActiveContent(next, true)}
-                      textareaRef={textareaRef}
-                      showFindBar={showFindBar}
-                      onCloseFindBar={() => setShowFindBar(false)}
-                      onCursorChange={(line, col) => setCursorPos({ line, col })}
-                      onTriggerSave={() => handleSave(false)}
-                      onTriggerFormat={(action) => handleFormat(action)}
-                      onOpenFindBar={() => setShowFindBar(true)}
-                      onUndo={handleUndo}
-                      onRedo={handleRedo}
-                    />
-                  </div>
-                )}
+              {viewMode === 'slides' && activeFileKind === 'markdown' ? (
+                <SlideStudioPane
+                  content={activeDoc.content}
+                  onChange={(next) => updateActiveContent(next, true)}
+                  proseFont={proseFont}
+                  proseSize={proseSize}
+                  theme={theme}
+                  onLaunchPresentation={(startIndex) => {
+                    setPresentationStartIndex(startIndex);
+                    setShowPresentationModal(true);
+                  }}
+                />
+              ) : (
+                <div className="flex min-h-0 flex-1 gap-2.5 overflow-hidden">
+                  {(viewMode === 'editor' || viewMode === 'split') && (
+                    <div
+                      className={`no-print flex min-h-0 flex-col ${
+                        viewMode === 'split' ? 'w-full md:w-1/2' : 'w-full'
+                      }`}
+                    >
+                      <EditorPane
+                        content={activeDoc.content}
+                        onChange={(next) => updateActiveContent(next, true)}
+                        textareaRef={textareaRef}
+                        showFindBar={showFindBar}
+                        onCloseFindBar={() => setShowFindBar(false)}
+                        onCursorChange={(line, col) => setCursorPos({ line, col })}
+                        onTriggerSave={() => handleSave(false)}
+                        onTriggerFormat={(action) => handleFormat(action)}
+                        onOpenFindBar={() => setShowFindBar(true)}
+                        onUndo={handleUndo}
+                        onRedo={handleRedo}
+                      />
+                    </div>
+                  )}
 
-                {(viewMode === 'preview' || viewMode === 'split') && (
-                  <div
-                    className={`flex min-h-0 flex-col ${
-                      viewMode === 'split' ? 'hidden w-1/2 md:flex' : 'w-full'
-                    }`}
-                  >
-                    <PreviewPane
-                      docName={activeDoc.name}
-                      content={activeDoc.content}
-                      proseFont={proseFont}
-                      previewLayout={previewLayout}
-                      theme={theme}
-                      previewRef={previewRef}
-                      onToggleTask={handleToggleTask}
-                    />
-                  </div>
-                )}
-              </div>
+                  {(viewMode === 'preview' || viewMode === 'split') && (
+                    <div
+                      className={`flex min-h-0 flex-col ${
+                        viewMode === 'split' ? 'hidden w-1/2 md:flex' : 'w-full'
+                      }`}
+                    >
+                      <PreviewPane
+                        docName={activeDoc.name}
+                        content={activeDoc.content}
+                        proseFont={proseFont}
+                        proseSize={proseSize}
+                        previewLayout={previewLayout}
+                        theme={theme}
+                        previewRef={previewRef}
+                        onToggleTask={handleToggleTask}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </main>
       </div>
 
-      {/* Compact Bottom Status Bar */}
-      <footer className="no-print flex h-7 shrink-0 items-center justify-between border-t border-neutral-200 bg-neutral-100/80 px-3 text-[11px] text-neutral-600 tabular-nums dark:border-[#30363D] dark:bg-[#161B22] dark:text-neutral-400">
+      {/* Floating Compact Bottom Status Bar */}
+      <footer className="glass-chrome no-print relative z-10 flex h-8 shrink-0 items-center justify-between rounded-xl px-3.5 text-[11px] text-neutral-700 tabular-nums dark:text-neutral-300">
         <div className="flex items-center gap-2 overflow-hidden">
           <span className="whitespace-nowrap">
             Qator {cursorPos.line}, Ustun {cursorPos.col}
@@ -949,7 +1083,7 @@ export default function App() {
 
         <div className="flex items-center gap-2 whitespace-nowrap">
           {statusNotice ? (
-            <span className="font-medium text-blue-600 dark:text-blue-400">{statusNotice}</span>
+            <span className="font-medium text-blue-700 dark:text-blue-400">{statusNotice}</span>
           ) : (
             <span>
               {isElectron
@@ -981,6 +1115,8 @@ export default function App() {
             onClose={() => setShowPresentationModal(false)}
             title={activeDoc.name}
             content={activeDoc.content}
+            initialSlideIndex={presentationStartIndex}
+            appTheme={theme}
           />
           <HistoryModal
             isOpen={showHistoryModal}

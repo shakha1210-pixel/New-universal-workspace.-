@@ -1,8 +1,10 @@
 import type {
+  BackdropStyle,
   DocTemplate,
   MarkdownDoc,
   PreviewLayout,
   ProseFont,
+  ProseSize,
   ThemeMode,
   ViewMode,
 } from '../types/markdown';
@@ -14,7 +16,9 @@ const ACTIVE_ID_KEY = 'markdesk.activeId.v1';
 const THEME_KEY = 'markdesk.theme.v1';
 const VIEW_MODE_KEY = 'markdesk.viewMode.v1';
 const PROSE_FONT_KEY = 'markdesk.proseFont.v1';
+const PROSE_SIZE_KEY = 'markdesk.proseSize.v1';
 const PREVIEW_LAYOUT_KEY = 'markdesk.previewLayout.v1';
+const BACKDROP_STYLE_KEY = 'markdesk.backdropStyle.v1';
 
 const diskHandles = new Map<string, FileSystemFileHandle>();
 
@@ -23,25 +27,35 @@ export const DEFAULT_DOCS: MarkdownDoc[] = [
     id: 'doc-welcome',
     name: 'Xush kelibsiz.md',
     updatedAt: 1765560000000,
-    savedContent: `# MarkDesk — Universal Hujjat va Taqdimot Muharriri
+    savedContent: `# MarkDesk — Universal Hujjat va Slayd Studiyasi
 
-**MarkDesk** — bu kompyuterda **Markdown (\`.md\`)**, **matn (\`.txt\`)**, **jadval (\`.csv\`)**, **JSON**, **HTML** va kod fayllarini yozish, tahrirlash, jonli ko‘rish hamda to‘g‘ridan-to‘g‘ri **lokal xotira** va kompyuter diskiga saqlash uchun universal ish stoli dasturi.
+**MarkDesk** — bu kompyuterda **Markdown (\`.md\`)**, **matn (\`.txt\`)**, **jadval (\`.csv\`)**, **JSON**, **HTML** va kod fayllarini yozish, tahrirlash, jonli ko‘rish hamda to‘g‘ridan-to‘g‘ri **lokal xotira** va kompyuter diskiga saqlash uchun ==shaffof oynali== professional ish stoli dasturi.
 
 ## Yangi professional imkoniyatlar
 
-- **Shablonlar galereyasi**: Rezyume (CV), Rasmiy ariza, Texnik topshiriq, Pitch Deck slaydlar va CSV/JSON andozalari.
-- **Taqdimot rejimi (PowerPoint)**: \`---\` chizig‘i bilan ajratilgan slaydlarni to‘liq ekranda namoyish qiling.
-- **Word darajasidagi qulayliklar**: A4 sahifa maketi, vizual jadval yaratuvchi, \`Eslatma/Ogohlantirish\` bloklari, versiyalar tarixi va **Word (.doc)** eksporti.
-- **Universal fayl turlari**: Endi faqat \`.md\` emas, istalgan matn, jadval va kod fayllarini ochib saqlashingiz mumkin.
+:::columns
+### Hujjatlar va Matn Turlari
+
+- **Matn uslublari:** Sans, Serif va Mono shriftlar, o‘lcham tanlovi, ==ajratilgan matn==, daraja ^2^ va indeks ~2~
+- **Tezkor bo‘limlar:** Hero sarlavha, ikki ustunli blok, bosqichlar, KPI jadval, FAQ va imzo
+- **Word darajasi:** A4 sahifa maketi, vizual jadval yaratuvchi va **Word (.doc)** eksporti
+
+:::split
+### Real Slaydlar Studiyasi
+
+- **Slaydlar paneli:** Har bir slaydni alohida ko‘rish, joyini almashtirish va nusxalash
+- **Tayyor maketlar:** Sarlavha, ikki ustunli taqqoslash, KPI jadval va diagramma slaydlari
+- **Taqdimot rejimi:** To‘liq ekranda shaffof (Glass) mavzuda namoyish etish
+:::
 
 > [!TIP]
-> Yuqori paneldagi **Shablonlar** tugmasini bosing yoki **Taqdimot** tugmasi orqali slayd-shou rejimini sinab ko‘ring!
+> Yuqori paneldagi **Slaydlar** bo‘limiga o‘ting yoki **Qo‘shish → Bo‘limlar** orqali tayyor bloklarni qo‘shib ko‘ring!
 
 ## Vazifalar ro‘yxati
 
 - [x] Universal fayl formatlarini qo‘llab-quvvatlash (\`.md\`, \`.txt\`, \`.csv\`, \`.json\`, \`.html\`)
-- [x] Word A4 sahifa ko‘rinishi va \`.doc\` eksporti
-- [x] PowerPoint uslubidagi to‘liq ekran slayd-shou rejimi
+- [x] Shaffof qalqib turuvchi oynali UI/UX dizayni
+- [x] Real slaydlar studiyasi va PowerPoint uslubidagi taqdimot
 - [ ] Yangi shablondan hujjat yaratish
 
 ## Jadval namunasi
@@ -55,8 +69,8 @@ export const DEFAULT_DOCS: MarkdownDoc[] = [
 
 \`\`\`mermaid
 flowchart LR
-  A[Shablon yoki Fayl] --> B[Tahrirlash]
-  B --> C[A4 Sahifa / Slaydlar]
+  A[Shablon yoki Fayl] --> B[Shaffof Muharrir]
+  B --> C[Slaydlar / A4 Sahifa]
   C --> D[Diskka saqlash]
 \`\`\`
 `,
@@ -166,7 +180,9 @@ export function saveTheme(theme: ThemeMode): void {
 export function loadViewMode(): ViewMode {
   try {
     const stored = localStorage.getItem(VIEW_MODE_KEY);
-    if (stored === 'split' || stored === 'editor' || stored === 'preview') return stored;
+    if (stored === 'split' || stored === 'editor' || stored === 'preview' || stored === 'slides') {
+      return stored;
+    }
   } catch {
     // ignore
   }
@@ -184,7 +200,7 @@ export function saveViewMode(mode: ViewMode): void {
 export function loadProseFont(): ProseFont {
   try {
     const stored = localStorage.getItem(PROSE_FONT_KEY);
-    if (stored === 'sans' || stored === 'serif') return stored;
+    if (stored === 'sans' || stored === 'serif' || stored === 'mono') return stored;
   } catch {
     // ignore
   }
@@ -194,6 +210,24 @@ export function loadProseFont(): ProseFont {
 export function saveProseFont(font: ProseFont): void {
   try {
     localStorage.setItem(PROSE_FONT_KEY, font);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadProseSize(): ProseSize {
+  try {
+    const stored = localStorage.getItem(PROSE_SIZE_KEY);
+    if (stored === 'sm' || stored === 'md' || stored === 'lg') return stored;
+  } catch {
+    // ignore
+  }
+  return 'md';
+}
+
+export function saveProseSize(size: ProseSize): void {
+  try {
+    localStorage.setItem(PROSE_SIZE_KEY, size);
   } catch {
     // ignore
   }
@@ -212,6 +246,24 @@ export function loadPreviewLayout(): PreviewLayout {
 export function savePreviewLayout(layout: PreviewLayout): void {
   try {
     localStorage.setItem(PREVIEW_LAYOUT_KEY, layout);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadBackdropStyle(): BackdropStyle {
+  try {
+    const stored = localStorage.getItem(BACKDROP_STYLE_KEY);
+    if (stored === 'glass-image' || stored === 'mesh' || stored === 'transparent') return stored;
+  } catch {
+    // ignore
+  }
+  return 'glass-image';
+}
+
+export function saveBackdropStyle(style: BackdropStyle): void {
+  try {
+    localStorage.setItem(BACKDROP_STYLE_KEY, style);
   } catch {
     // ignore
   }

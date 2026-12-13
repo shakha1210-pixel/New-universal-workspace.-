@@ -31,13 +31,15 @@ const UNIVERSAL_EXTENSIONS = [
 ];
 
 function createWindow() {
+  const isWin = process.platform === 'win32';
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 960,
     minHeight: 620,
     title: 'MarkDesk — Universal Hujjat Muharriri',
-    backgroundColor: '#0D1117',
+    backgroundColor: isWin ? '#00000000' : '#0D1117',
+    ...(isWin ? { backgroundMaterial: 'mica' } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

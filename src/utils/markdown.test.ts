@@ -8,6 +8,7 @@ import {
   extractOutline,
   findAndReplace,
   insertMarkdownTable,
+  insertSnippet,
   parseMarkdown,
   toggleTaskCheckbox,
 } from './markdown';
@@ -17,7 +18,17 @@ import {
   normalizeFilename,
   parseCsvToRows,
 } from './fileFormats';
-import { splitIntoSlides } from './slides';
+import {
+  addSlideAt,
+  deleteSlideAt,
+  duplicateSlideAt,
+  extractFrontmatter,
+  extractSlideTitle,
+  joinSlides,
+  moveSlide,
+  splitIntoSlides,
+  updateSlideAt,
+} from './slides';
 
 test('extractOutline skips fenced code blocks and deduplicates heading slugs', () => {
   const md = [
@@ -46,9 +57,21 @@ test('computeStats accurately counts words, characters, lines, and reading minut
   assert.equal(sample.readingMinutes, 1);
 });
 
-test('applyFormatting and insertMarkdownTable support callouts, mermaid, and custom dimensions', () => {
+test('applyFormatting, insertSnippet, and insertMarkdownTable support new text types and callouts', () => {
   const bold = applyFormatting('Salom dunyo', 6, 11, 'bold');
   assert.equal(bold.text, 'Salom **dunyo**');
+
+  const hi = applyFormatting('Salom dunyo', 6, 11, 'highlight');
+  assert.equal(hi.text, 'Salom ==dunyo==');
+
+  const sup = applyFormatting('X', 1, 1, 'sup');
+  assert.equal(sup.text, 'X^2^');
+
+  const sub = applyFormatting('H', 1, 1, 'sub');
+  assert.equal(sub.text, 'H~2~');
+
+  const centered = applyFormatting('Sarlavha', 0, 8, 'align-center');
+  assert.match(centered.text, /:::center\nSarlavha\n:::/);
 
   const callout = applyFormatting('', 0, 0, 'callout-note');
   assert.match(callout.text, /> \[!NOTE\]/);
@@ -56,6 +79,9 @@ test('applyFormatting and insertMarkdownTable support callouts, mermaid, and cus
   const customTable = insertMarkdownTable('', 0, 0, 3, 4);
   assert.match(customTable.text, /\| Ustun 1 \| Ustun 2 \| Ustun 3 \| Ustun 4 \|/);
   assert.match(customTable.text, /\| Q3-U1 \|/);
+
+  const inserted = insertSnippet('# Hujjat', 8, 8, '## Bo‘lim');
+  assert.equal(inserted.text, '# Hujjat\n\n## Bo‘lim');
 });
 
 test('toggleTaskCheckbox flips specific checklist item without touching code blocks', () => {
@@ -78,11 +104,43 @@ test('findAndReplace replaces single or all occurrences cleanly', () => {
   assert.equal(all.text, 'Alik MD, Alik md!');
 });
 
-test('parseMarkdown renders GFM, callouts, mermaid blocks, and strips unsafe scripts', () => {
-  const html = parseMarkdown(
-    '# Test\n\n> [!NOTE]\n> Muhim eslatma\n\n```mermaid\nflowchart LR\nA-->B\n```\n\n<script>alert(1)</script>'
-  );
+test('parseMarkdown renders GFM, highlight, sup/sub, columns, center, callouts, mermaid, and strips scripts', () => {
+  const md = [
+    '# Test',
+    '',
+    'Bu ==muhim== matn, H~2~O va E=mc^2^ hamda ~~eskirgan~~.',
+    '',
+    ':::center',
+    '**Markaziy sarlavha**',
+    ':::',
+    '',
+    ':::columns',
+    '### Chap',
+    'Birinchi ustun',
+    ':::split',
+    '### O‘ng',
+    'Ikkinchi ustun',
+    ':::',
+    '',
+    '> [!NOTE]',
+    '> Muhim eslatma',
+    '',
+    '```mermaid',
+    'flowchart LR',
+    'A-->B',
+    '```',
+    '',
+    '<script>alert(1)</script>',
+  ].join('\n');
+
+  const html = parseMarkdown(md);
   assert.match(html, /<h1 id="test">Test<\/h1>/);
+  assert.match(html, /<mark>muhim<\/mark>/);
+  assert.match(html, /<sub>2<\/sub>/);
+  assert.match(html, /<sup>2<\/sup>/);
+  assert.match(html, /<del>eskirgan<\/del>/);
+  assert.match(html, /class="md-align-center"/);
+  assert.match(html, /class="md-columns"/);
   assert.match(html, /class="md-callout md-callout-note"/);
   assert.match(html, /data-mermaid-code=/);
   assert.doesNotMatch(html, /<script>/);
@@ -114,7 +172,7 @@ test('parseCsvToRows and formatJsonPretty parse structured formats cleanly', () 
   assert.equal(badJson.ok, false);
 });
 
-test('splitIntoSlides splits presentation slides by --- while ignoring code blocks and frontmatter', () => {
+test('slide studio helpers split, join, extract titles, add, duplicate, move, update, and delete slides', () => {
   const deck = [
     '---',
     'title: Taqdimot',
@@ -129,11 +187,33 @@ test('splitIntoSlides splits presentation slides by --- while ignoring code bloc
     '# Slayd 3',
   ].join('\n');
 
+  const { frontmatter } = extractFrontmatter(deck);
+  assert.match(frontmatter, /title: Taqdimot/);
+
   const slides = splitIntoSlides(deck);
   assert.equal(slides.length, 3);
-  assert.match(slides[0], /# Slayd 1/);
-  assert.match(slides[1], /# Slayd 2/);
-  assert.match(slides[2], /# Slayd 3/);
+  assert.equal(extractSlideTitle(slides[0], 0), 'Slayd 1');
+
+  const added = addSlideAt(slides, 0, '# Yangi slayd');
+  assert.equal(added.length, 4);
+  assert.equal(extractSlideTitle(added[1], 1), 'Yangi slayd');
+
+  const duplicated = duplicateSlideAt(added, 1);
+  assert.equal(duplicated.length, 5);
+  assert.equal(duplicated[2], '# Yangi slayd');
+
+  const moved = moveSlide(duplicated, 0, 2);
+  assert.equal(extractSlideTitle(moved[2], 2), 'Slayd 1');
+
+  const updated = updateSlideAt(moved, 0, '# Tahrirlangan');
+  assert.equal(extractSlideTitle(updated[0], 0), 'Tahrirlangan');
+
+  const deleted = deleteSlideAt(updated, 1);
+  assert.equal(deleted.length, 4);
+
+  const rejoined = joinSlides(deleted, frontmatter);
+  assert.match(rejoined, /^---\ntitle: Taqdimot\n---/);
+  assert.equal(splitIntoSlides(rejoined).length, 4);
 });
 
 test('buildHtmlExport and buildWordDocExport generate safe documents', () => {

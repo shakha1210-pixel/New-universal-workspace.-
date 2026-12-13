@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type MouseEvent, type RefObject } from 'react';
-import type { PreviewLayout, ProseFont, ThemeMode } from '../types/markdown';
+import type { PreviewLayout, ProseFont, ProseSize, ThemeMode } from '../types/markdown';
 import {
   detectFileKind,
   formatJsonPretty,
@@ -12,6 +12,7 @@ interface PreviewPaneProps {
   docName: string;
   content: string;
   proseFont: ProseFont;
+  proseSize: ProseSize;
   previewLayout: PreviewLayout;
   theme: ThemeMode;
   previewRef: RefObject<HTMLDivElement | null>;
@@ -22,6 +23,7 @@ export function PreviewPane({
   docName,
   content,
   proseFont,
+  proseSize,
   previewLayout,
   theme,
   previewRef,
@@ -49,7 +51,6 @@ export function PreviewPane({
     [content, fileKind]
   );
 
-  // Dynamically render Mermaid diagrams when present
   useEffect(() => {
     if (fileKind !== 'markdown' || !content.includes('```mermaid')) return;
     const container = previewRef.current;
@@ -87,9 +88,7 @@ export function PreviewPane({
           }
         }
       })
-      .catch(() => {
-        // ignore dynamic import errors
-      });
+      .catch(() => {});
 
     return () => {
       cancelled = true;
@@ -110,109 +109,120 @@ export function PreviewPane({
   };
 
   const isA4 = previewLayout === 'a4' && (fileKind === 'markdown' || fileKind === 'text' || fileKind === 'html');
+  const fontClass =
+    proseFont === 'serif' ? 'font-prose-serif' : proseFont === 'mono' ? 'font-prose-mono' : '';
+  const sizeClass =
+    proseSize === 'sm' ? 'prose-size-sm' : proseSize === 'lg' ? 'prose-size-lg' : '';
 
   return (
-    <div
-      ref={previewRef}
-      data-testid="markdown-preview"
-      className={`min-h-0 flex-1 overflow-y-auto px-5 py-7 sm:px-9 ${
-        isA4
-          ? 'bg-neutral-200/70 dark:bg-[#090D12]'
-          : 'bg-neutral-50/40 dark:bg-[#0D1117]'
-      }`}
-    >
-      <div className={isA4 ? 'md-a4-sheet' : 'mx-auto max-w-3xl'}>
-        {content.trim() === '' ? (
-          <p className="text-sm text-neutral-400 dark:text-neutral-500">
-            Oldindan ko‘rish uchun chap oynaga matn kiriting.
-          </p>
-        ) : fileKind === 'markdown' ? (
-          <article
-            onClick={handleClick}
-            className={`md-prose ${proseFont === 'serif' ? 'font-prose-serif' : ''}`}
-            dangerouslySetInnerHTML={{ __html: markdownHtml }}
-          />
-        ) : fileKind === 'csv' ? (
-          <div>
-            <div className="mb-3 flex items-center justify-between text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
-              <span>Jadval ko‘rinishi</span>
-              <span>
-                {Math.max(0, csvRows.length - 1)} qator · {csvRows[0]?.length ?? 0} ustun
-              </span>
-            </div>
-            {csvRows.length === 0 ? (
-              <p className="text-sm text-neutral-500">Jadval bo‘sh.</p>
-            ) : (
-              <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-[#30363D]">
-                <table className="w-full border-collapse text-left text-xs tabular-nums">
-                  <thead>
-                    <tr className="border-b border-neutral-200 bg-neutral-100 dark:border-[#30363D] dark:bg-[#161B22]">
-                      {csvRows[0].map((header, idx) => (
-                        <th key={idx} className="px-3 py-2 font-semibold text-neutral-900 dark:text-white">
-                          {header}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {csvRows.slice(1).map((row, rIdx) => (
-                      <tr
-                        key={rIdx}
-                        className="border-b border-neutral-200 last:border-b-0 hover:bg-neutral-50 dark:border-[#30363D] dark:hover:bg-[#161B22]/70"
-                      >
-                        {csvRows[0].map((_, cIdx) => (
-                          <td key={cIdx} className="px-3 py-2 text-neutral-700 dark:text-neutral-300">
-                            {row[cIdx] ?? ''}
-                          </td>
+    <div className="glass-window flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
+      <div className="no-print flex items-center justify-between border-b border-black/8 px-4 py-1.5 text-[11px] font-medium text-neutral-600 dark:border-white/10 dark:text-neutral-300">
+        <span>Oldindan ko‘rish oynasi</span>
+        <span>{isA4 ? 'A4 Sahifa maketi' : 'Oynali ko‘rinish'}</span>
+      </div>
+
+      <div
+        ref={previewRef}
+        data-testid="markdown-preview"
+        className="min-h-0 flex-1 overflow-y-auto px-5 py-7 sm:px-9"
+      >
+        <div className={isA4 ? 'md-a4-sheet' : 'mx-auto max-w-3xl'}>
+          {content.trim() === '' ? (
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">
+              Oldindan ko‘rish uchun chap oynaga matn kiriting.
+            </p>
+          ) : fileKind === 'markdown' ? (
+            <article
+              onClick={handleClick}
+              className={`md-prose ${fontClass} ${sizeClass}`}
+              dangerouslySetInnerHTML={{ __html: markdownHtml }}
+            />
+          ) : fileKind === 'csv' ? (
+            <div>
+              <div className="mb-3 flex items-center justify-between text-xs text-neutral-600 tabular-nums dark:text-neutral-300">
+                <span>Jadval ko‘rinishi</span>
+                <span>
+                  {Math.max(0, csvRows.length - 1)} qator · {csvRows[0]?.length ?? 0} ustun
+                </span>
+              </div>
+              {csvRows.length === 0 ? (
+                <p className="text-sm text-neutral-500">Jadval bo‘sh.</p>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-black/10 bg-white/50 dark:border-white/12 dark:bg-slate-900/50">
+                  <table className="w-full border-collapse text-left text-xs tabular-nums">
+                    <thead>
+                      <tr className="border-b border-black/10 bg-white/60 dark:border-white/12 dark:bg-slate-800/70">
+                        {csvRows[0].map((header, idx) => (
+                          <th key={idx} className="px-3 py-2 font-semibold text-neutral-900 dark:text-white">
+                            {header}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {csvRows.slice(1).map((row, rIdx) => (
+                        <tr
+                          key={rIdx}
+                          className="border-b border-black/8 last:border-b-0 hover:bg-white/50 dark:border-white/8 dark:hover:bg-slate-800/40"
+                        >
+                          {csvRows[0].map((_, cIdx) => (
+                            <td key={cIdx} className="px-3 py-2 text-neutral-800 dark:text-neutral-200">
+                              {row[cIdx] ?? ''}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : fileKind === 'json' && jsonCheck ? (
+            <div>
+              <div className="mb-3 flex items-center justify-between text-xs">
+                <span className="font-medium text-neutral-700 dark:text-neutral-200">JSON ko‘rinishi</span>
+                <span
+                  className={
+                    jsonCheck.ok
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-red-600 dark:text-red-400'
+                  }
+                >
+                  {jsonCheck.ok ? 'To‘g‘ri JSON sintaksisi' : `Xatolik: ${jsonCheck.error}`}
+                </span>
               </div>
-            )}
-          </div>
-        ) : fileKind === 'json' && jsonCheck ? (
-          <div>
-            <div className="mb-3 flex items-center justify-between text-xs">
-              <span className="font-medium text-neutral-700 dark:text-neutral-300">JSON ko‘rinishi</span>
-              <span
-                className={
-                  jsonCheck.ok
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-red-600 dark:text-red-400'
-                }
-              >
-                {jsonCheck.ok ? 'To‘g‘ri JSON sintaksisi' : `Xatolik: ${jsonCheck.error}`}
-              </span>
+              <pre className="overflow-x-auto rounded-xl border border-black/10 bg-white/60 p-4 font-editor text-xs leading-relaxed text-neutral-900 dark:border-white/12 dark:bg-slate-900/60 dark:text-neutral-100">
+                <code>{jsonCheck.ok ? jsonCheck.formatted : content}</code>
+              </pre>
             </div>
-            <pre className="overflow-x-auto rounded-lg border border-neutral-200 bg-white p-4 font-editor text-xs leading-relaxed text-neutral-800 dark:border-[#30363D] dark:bg-[#161B22] dark:text-neutral-200">
-              <code>{jsonCheck.ok ? jsonCheck.formatted : content}</code>
+          ) : fileKind === 'html' ? (
+            <article
+              className={`md-prose ${fontClass} ${sizeClass}`}
+              dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+            />
+          ) : fileKind === 'text' ? (
+            <pre
+              className={`whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-900 dark:text-neutral-100 ${
+                proseFont === 'serif'
+                  ? 'font-prose-serif'
+                  : proseFont === 'mono'
+                    ? 'font-prose-mono'
+                    : 'font-sans'
+              }`}
+            >
+              {content}
             </pre>
-          </div>
-        ) : fileKind === 'html' ? (
-          <article
-            className={`md-prose ${proseFont === 'serif' ? 'font-prose-serif' : ''}`}
-            dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
-          />
-        ) : fileKind === 'text' ? (
-          <pre
-            className={`whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-800 dark:text-neutral-200 ${
-              proseFont === 'serif' ? 'font-prose-serif' : 'font-sans'
-            }`}
-          >
-            {content}
-          </pre>
-        ) : (
-          <div>
-            <div className="mb-3 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-              {(getFileExtension(docName) || 'KOD').toUpperCase()} ko‘rinishi
+          ) : (
+            <div>
+              <div className="mb-3 text-xs font-medium text-neutral-600 dark:text-neutral-300">
+                {(getFileExtension(docName) || 'KOD').toUpperCase()} ko‘rinishi
+              </div>
+              <pre className="overflow-x-auto rounded-xl border border-black/10 bg-white/60 p-4 font-editor text-xs leading-relaxed text-neutral-900 dark:border-white/12 dark:bg-slate-900/60 dark:text-neutral-100">
+                <code>{content}</code>
+              </pre>
             </div>
-            <pre className="overflow-x-auto rounded-lg border border-neutral-200 bg-white p-4 font-editor text-xs leading-relaxed text-neutral-800 dark:border-[#30363D] dark:bg-[#161B22] dark:text-neutral-200">
-              <code>{content}</code>
-            </pre>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

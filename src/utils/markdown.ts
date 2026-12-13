@@ -41,7 +41,7 @@ export function extractOutline(markdown: string): HeadingItem[] {
     headings.push({
       id,
       level,
-      text: rawText.replace(/`([^`]+)`/g, '$1'),
+      text: rawText.replace(/`([^`]+)`/g, '$1').replace(/==([^=]+)==/g, '$1'),
       line: i + 1,
     });
   }
@@ -83,10 +83,26 @@ function transformCallouts(html: string): string {
   );
 }
 
-export function parseMarkdown(markdown: string): string {
-  const seen = new Map<string, number>();
-  let taskIndex = 0;
+function preprocessInlineTextDecorations(markdown: string): string {
+  const parts = markdown.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g);
+  return parts
+    .map((part) => {
+      if (!part || part.startsWith('```') || part.startsWith('~~~') || part.startsWith('`')) {
+        return part;
+      }
+      return part
+        .replace(/==([^\n=][\s\S]*?[^\n=]|[^\n=])==/g, '<mark>$1</mark>')
+        .replace(/\^([^\s^][^^\n]*?)\^/g, '<sup>$1</sup>')
+        .replace(/(^|[^~])~([^\s~][^~\n]*?)~(?=$|[^~])/g, '$1<sub>$2</sub>');
+    })
+    .join('');
+}
 
+function parseSingleMarkdownSegment(
+  segment: string,
+  seen: Map<string, number>,
+  taskCounter: { value: number }
+): string {
   const marked = new Marked({
     gfm: true,
     breaks: true,
@@ -104,7 +120,7 @@ export function parseMarkdown(markdown: string): string {
         return `<h${depth} id="${id}">${text}</h${depth}>\n`;
       },
       checkbox({ checked }) {
-        const idx = taskIndex++;
+        const idx = taskCounter.value++;
         return `<input type="checkbox" data-task-index="${idx}" ${checked ? 'checked' : ''} /> `;
       },
       code({ text, lang }) {
@@ -117,9 +133,130 @@ export function parseMarkdown(markdown: string): string {
     },
   });
 
-  const rawHtml = marked.parse(markdown || '') as string;
-  const withCallouts = transformCallouts(rawHtml);
-  return sanitizeHtml(withCallouts);
+  const preprocessed = preprocessInlineTextDecorations(segment || '');
+  const rawHtml = marked.parse(preprocessed) as string;
+  return transformCallouts(rawHtml);
+}
+
+export function parseMarkdown(markdown: string): string {
+  const seen = new Map<string, number>();
+  const taskCounter = { value: 0 };
+  const source = markdown || '';
+
+  // Support :::columns ... :::split ... ::: and :::center ... ::: containers outside fenced code blocks
+  const lines = source.split(/\r?\n/);
+  const blocks: Array<
+    | { type: 'md'; text: string }
+    | { type: 'columns'; left: string; right: string }
+    | { type: 'center'; text: string }
+  > = [];
+
+  let buffer: string[] = [];
+  let inFence = false;
+  let i = 0;
+
+  const flushBuffer = () => {
+    if (buffer.length > 0) {
+      blocks.push({ type: 'md', text: buffer.join('\n') });
+      buffer = [];
+    }
+  };
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (/^(```|~~~)/.test(trimmed)) {
+      inFence = !inFence;
+      buffer.push(line);
+      i++;
+      continue;
+    }
+
+    if (!inFence && trimmed === ':::columns') {
+      flushBuffer();
+      const leftLines: string[] = [];
+      const rightLines: string[] = [];
+      let inRight = false;
+      let innerFence = false;
+      i++;
+
+      while (i < lines.length) {
+        const cur = lines[i];
+        const curTrim = cur.trim();
+        if (/^(```|~~~)/.test(curTrim)) {
+          innerFence = !innerFence;
+        }
+        if (!innerFence && curTrim === ':::split') {
+          inRight = true;
+          i++;
+          continue;
+        }
+        if (!innerFence && curTrim === ':::') {
+          i++;
+          break;
+        }
+        if (inRight) {
+          rightLines.push(cur);
+        } else {
+          leftLines.push(cur);
+        }
+        i++;
+      }
+
+      blocks.push({
+        type: 'columns',
+        left: leftLines.join('\n'),
+        right: rightLines.join('\n'),
+      });
+      continue;
+    }
+
+    if (!inFence && trimmed === ':::center') {
+      flushBuffer();
+      const centerLines: string[] = [];
+      let innerFence = false;
+      i++;
+
+      while (i < lines.length) {
+        const cur = lines[i];
+        const curTrim = cur.trim();
+        if (/^(```|~~~)/.test(curTrim)) {
+          innerFence = !innerFence;
+        }
+        if (!innerFence && curTrim === ':::') {
+          i++;
+          break;
+        }
+        centerLines.push(cur);
+        i++;
+      }
+
+      blocks.push({ type: 'center', text: centerLines.join('\n') });
+      continue;
+    }
+
+    buffer.push(line);
+    i++;
+  }
+
+  flushBuffer();
+
+  const html = blocks
+    .map((block) => {
+      if (block.type === 'md') {
+        return parseSingleMarkdownSegment(block.text, seen, taskCounter);
+      }
+      if (block.type === 'center') {
+        return `<div class="md-align-center">${parseSingleMarkdownSegment(block.text, seen, taskCounter)}</div>`;
+      }
+      const leftHtml = parseSingleMarkdownSegment(block.left, seen, taskCounter);
+      const rightHtml = parseSingleMarkdownSegment(block.right, seen, taskCounter);
+      return `<div class="md-columns"><div class="md-col">${leftHtml}</div><div class="md-col">${rightHtml}</div></div>`;
+    })
+    .join('\n');
+
+  return sanitizeHtml(html);
 }
 
 export function toggleTaskCheckbox(markdown: string, targetIndex: number): string {
@@ -163,6 +300,22 @@ export function computeStats(markdown: string): EditorStats {
     lines,
     readingMinutes,
   };
+}
+
+export function insertSnippet(
+  text: string,
+  selectionStart: number,
+  selectionEnd: number,
+  snippet: string
+): { text: string; selectionStart: number; selectionEnd: number } {
+  const before = text.slice(0, selectionStart);
+  const after = text.slice(selectionEnd);
+  const prefix = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+  const suffix = after === '' || after.startsWith('\n') ? '' : '\n\n';
+  const inserted = `${prefix}${snippet.trim()}${suffix}`;
+  const nextText = `${before}${inserted}${after}`;
+  const cursor = before.length + inserted.length;
+  return { text: nextText, selectionStart: cursor, selectionEnd: cursor };
 }
 
 export function insertMarkdownTable(
@@ -254,6 +407,20 @@ export function applyFormatting(
       return wrap('*', '*', 'kursiv matn');
     case 'strike':
       return wrap('~~', '~~', 'chizilgan matn');
+    case 'highlight':
+      return wrap('==', '==', 'ajratilgan matn');
+    case 'sup':
+      return wrap('^', '^', '2');
+    case 'sub':
+      return wrap('~', '~', '2');
+    case 'align-center': {
+      const inner = selected || 'Markazlashtirilgan sarlavha yoki matn';
+      const prefix = `${before.endsWith('\n') || before === '' ? '' : '\n'}:::center\n`;
+      const suffix = `\n:::${after.startsWith('\n') || after === '' ? '' : '\n'}`;
+      const nextText = `${before}${prefix}${inner}${suffix}${after}`;
+      const start = before.length + prefix.length;
+      return { text: nextText, selectionStart: start, selectionEnd: start + inner.length };
+    }
     case 'code':
       return wrap('`', '`', 'kod');
     case 'codeblock': {
@@ -279,6 +446,22 @@ export function applyFormatting(
     case 'callout-note': {
       const inner = selected || 'Bu muhim eslatma matni.';
       const prefix = `${before.endsWith('\n') || before === '' ? '' : '\n'}> [!NOTE]\n> `;
+      const suffix = `\n`;
+      const nextText = `${before}${prefix}${inner}${suffix}${after}`;
+      const start = before.length + prefix.length;
+      return { text: nextText, selectionStart: start, selectionEnd: start + inner.length };
+    }
+    case 'callout-tip': {
+      const inner = selected || 'Foydali tavsiya va maslahat.';
+      const prefix = `${before.endsWith('\n') || before === '' ? '' : '\n'}> [!TIP]\n> `;
+      const suffix = `\n`;
+      const nextText = `${before}${prefix}${inner}${suffix}${after}`;
+      const start = before.length + prefix.length;
+      return { text: nextText, selectionStart: start, selectionEnd: start + inner.length };
+    }
+    case 'callout-important': {
+      const inner = selected || "Alohida e'tibor berilishi zarur bo'lgan band.";
+      const prefix = `${before.endsWith('\n') || before === '' ? '' : '\n'}> [!IMPORTANT]\n> `;
       const suffix = `\n`;
       const nextText = `${before}${prefix}${inner}${suffix}${after}`;
       const start = before.length + prefix.length;
@@ -367,11 +550,15 @@ export function buildHtmlExport(title: string, renderedHtml: string): string {
       color: #1f2328;
     }
     h1, h2 { border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
+    mark { background: #fef08a; padding: 1px 4px; border-radius: 3px; }
     code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-family: monospace; }
     pre { background: #f8fafc; border: 1px solid #e5e7eb; padding: 16px; border-radius: 8px; overflow-x: auto; }
     pre code { background: transparent; padding: 0; }
     blockquote, .md-callout { border: 1px solid #e5e7eb; background: #f8fafc; border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
     .md-callout-title { font-weight: 600; margin-bottom: 4px; }
+    .md-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 16px 0; }
+    .md-col { border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; }
+    .md-align-center { text-align: center; }
     table { width: 100%; border-collapse: collapse; margin: 16px 0; }
     th, td { border: 1px solid #e5e7eb; padding: 8px 12px; text-align: left; }
     th { background: #f8fafc; }
@@ -396,6 +583,8 @@ export function buildWordDocExport(title: string, renderedHtml: string): string 
     h1 { font-size: 20pt; margin-bottom: 8pt; }
     h2 { font-size: 15pt; margin-top: 14pt; margin-bottom: 6pt; }
     h3 { font-size: 12.5pt; margin-top: 10pt; margin-bottom: 4pt; }
+    mark { background-color: #fef08a; }
+    .md-align-center { text-align: center; }
     table { border-collapse: collapse; width: 100%; margin: 10pt 0; }
     th, td { border: 1px solid #9ca3af; padding: 5pt 8pt; text-align: left; }
     th { background-color: #f3f4f6; font-weight: bold; }

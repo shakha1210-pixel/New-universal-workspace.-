@@ -136,9 +136,14 @@ export function EditorPane({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-white dark:bg-[#0D1117]">
+    <div className="glass-window flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
+      <div className="flex items-center justify-between border-b border-black/8 px-4 py-1.5 text-[11px] font-medium text-neutral-600 dark:border-white/10 dark:text-neutral-300">
+        <span>Muharrir oynasi</span>
+        <span className="tabular-nums">{lineCount} qator</span>
+      </div>
+
       {showFindBar && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-[#30363D] dark:bg-[#161B22]">
+        <div className="flex flex-wrap items-center gap-2 border-b border-black/8 bg-white/45 px-3 py-2 dark:border-white/10 dark:bg-slate-900/45">
           <div className="flex items-center gap-1.5">
             <label htmlFor="editor-find-input" className="sr-only">
               Qidiriladigan matn
@@ -153,9 +158,9 @@ export function EditorPane({
               }}
               placeholder="Qidirish..."
               autoFocus
-              className="w-40 rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs text-neutral-900 focus:border-blue-500 focus:outline-none dark:border-[#30363D] dark:bg-[#0D1117] dark:text-neutral-100"
+              className="w-40 rounded-lg border border-black/12 bg-white/75 px-2.5 py-1 text-xs text-neutral-900 focus:border-blue-500 focus:outline-none dark:border-white/15 dark:bg-slate-900/75 dark:text-neutral-100"
             />
-            <span className="min-w-14 text-xs text-neutral-500 tabular-nums dark:text-neutral-400">
+            <span className="min-w-14 text-xs text-neutral-600 tabular-nums dark:text-neutral-300">
               {findQuery ? `${matchCount} ta` : ''}
             </span>
           </div>
@@ -170,13 +175,13 @@ export function EditorPane({
               value={replaceQuery}
               onChange={(e) => setReplaceQuery(e.target.value)}
               placeholder="Almashtirish..."
-              className="w-40 rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs text-neutral-900 focus:border-blue-500 focus:outline-none dark:border-[#30363D] dark:bg-[#0D1117] dark:text-neutral-100"
+              className="w-40 rounded-lg border border-black/12 bg-white/75 px-2.5 py-1 text-xs text-neutral-900 focus:border-blue-500 focus:outline-none dark:border-white/15 dark:bg-slate-900/75 dark:text-neutral-100"
             />
             <button
               type="button"
               onClick={() => handleReplace(false)}
               disabled={!findQuery || matchCount === 0}
-              className="flex items-center gap-1 rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-neutral-100 disabled:opacity-40 dark:border-[#30363D] dark:bg-[#21262D] dark:text-neutral-200 dark:hover:bg-[#30363D]"
+              className="flex items-center gap-1 rounded-lg border border-black/12 bg-white/70 px-2.5 py-1 text-xs font-medium text-neutral-800 whitespace-nowrap transition-colors hover:bg-white disabled:opacity-40 dark:border-white/12 dark:bg-slate-800/70 dark:text-neutral-100"
             >
               <Replace className="h-3 w-3" aria-hidden="true" />
               <span>Bittasini</span>
@@ -185,21 +190,21 @@ export function EditorPane({
               type="button"
               onClick={() => handleReplace(true)}
               disabled={!findQuery || matchCount === 0}
-              className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white whitespace-nowrap transition-colors hover:bg-blue-700 disabled:opacity-40"
+              className="rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-medium text-white whitespace-nowrap transition-colors hover:bg-blue-700 disabled:opacity-40"
             >
               Barchasini
             </button>
           </div>
 
           {replaceFeedback && (
-            <span className="text-xs text-neutral-600 dark:text-neutral-300">{replaceFeedback}</span>
+            <span className="text-xs text-neutral-700 dark:text-neutral-200">{replaceFeedback}</span>
           )}
 
           <button
             type="button"
             onClick={onCloseFindBar}
             aria-label="Qidirish panelini yopish"
-            className="ml-auto rounded p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-[#21262D] dark:hover:text-neutral-100"
+            className="ml-auto rounded-lg p-1 text-neutral-600 hover:bg-black/6 hover:text-neutral-950 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -210,7 +215,7 @@ export function EditorPane({
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="hidden w-12 shrink-0 select-none overflow-hidden border-r border-neutral-100 bg-neutral-50/70 py-5 pr-3 text-right font-editor text-[13px] leading-[1.7] text-neutral-400 tabular-nums dark:border-[#21262D] dark:bg-[#0D1117] dark:text-neutral-600 sm:block"
+          className="hidden w-12 shrink-0 select-none overflow-hidden border-r border-black/6 bg-white/25 py-5 pr-3 text-right font-editor text-[13px] leading-[1.7] text-neutral-500 tabular-nums dark:border-white/8 dark:bg-slate-950/25 dark:text-neutral-500 sm:block"
         >
           {Array.from({ length: lineCount }, (_, idx) => (
             <div key={idx}>{idx + 1}</div>
@@ -234,7 +239,7 @@ export function EditorPane({
           onKeyDown={handleKeyDown}
           spellCheck={false}
           placeholder="# Hujjat sarlavhasi&#10;&#10;Matningizni shu yerga yozing..."
-          className="font-editor min-h-0 flex-1 resize-none bg-transparent px-5 py-5 text-[14px] leading-[1.7] text-neutral-900 placeholder:text-neutral-400 focus:outline-none dark:text-[#E6EDF3] dark:placeholder:text-neutral-600"
+          className="font-editor min-h-0 flex-1 resize-none bg-transparent px-5 py-5 text-[14px] leading-[1.7] text-neutral-900 placeholder:text-neutral-500 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
         />
       </div>
     </div>

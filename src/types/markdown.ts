@@ -1,7 +1,9 @@
-export type ViewMode = 'split' | 'editor' | 'preview';
+export type ViewMode = 'split' | 'editor' | 'preview' | 'slides';
 export type ThemeMode = 'light' | 'dark';
-export type ProseFont = 'sans' | 'serif';
+export type ProseFont = 'sans' | 'serif' | 'mono';
+export type ProseSize = 'sm' | 'md' | 'lg';
 export type PreviewLayout = 'fluid' | 'a4';
+export type BackdropStyle = 'glass-image' | 'mesh' | 'transparent';
 
 export type FileKind = 'markdown' | 'text' | 'html' | 'json' | 'csv' | 'code';
 
@@ -12,10 +14,16 @@ export type FormatAction =
   | 'bold'
   | 'italic'
   | 'strike'
+  | 'highlight'
+  | 'sup'
+  | 'sub'
+  | 'align-center'
   | 'code'
   | 'codeblock'
   | 'quote'
   | 'callout-note'
+  | 'callout-tip'
+  | 'callout-important'
   | 'callout-warning'
   | 'mermaid'
   | 'ul'
@@ -67,6 +75,20 @@ export interface DocTemplate {
   defaultFilename: string;
   content: string;
   isPresentation?: boolean;
+}
+
+export interface SectionSnippet {
+  id: string;
+  title: string;
+  description: string;
+  content: string;
+}
+
+export interface SlideLayoutPreset {
+  id: string;
+  title: string;
+  description: string;
+  content: string;
 }
 
 export interface ElectronFilePayload {

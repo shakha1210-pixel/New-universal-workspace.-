@@ -91,24 +91,24 @@ export function Sidebar({
           type="button"
           aria-label="Yon panelni yopish"
           onClick={onCloseMobile}
-          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-xs lg:hidden"
         />
       )}
       <aside
         aria-label="Hujjatlar va mundarija paneli"
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-neutral-200 bg-neutral-100/90 backdrop-blur-sm transition-transform duration-200 dark:border-[#30363D] dark:bg-[#161B22] lg:static lg:translate-x-0 ${
-          isOpenMobile ? 'translate-x-0' : '-translate-x-full'
+        className={`glass-window fixed inset-y-2 left-2 z-40 flex w-72 shrink-0 flex-col overflow-hidden rounded-2xl transition-transform duration-200 lg:static lg:inset-auto lg:translate-x-0 ${
+          isOpenMobile ? 'translate-x-0' : '-translate-x-[110%]'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-neutral-200 px-3 py-2.5 dark:border-[#30363D]">
-          <div className="flex flex-1 items-center gap-1 rounded-lg bg-neutral-200/70 p-0.5 dark:bg-[#0D1117]">
+        <div className="flex items-center justify-between border-b border-black/8 px-3 py-2.5 dark:border-white/10">
+          <div className="flex flex-1 items-center gap-1 rounded-xl bg-black/5 p-0.5 dark:bg-white/8">
             <button
               type="button"
               onClick={() => setActiveTab('files')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                 activeTab === 'files'
-                  ? 'bg-white text-neutral-900 shadow-xs dark:bg-[#21262D] dark:text-[#F0F6FC]'
-                  : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200'
+                  ? 'bg-white text-neutral-950 shadow-xs dark:bg-slate-800 dark:text-white'
+                  : 'text-neutral-600 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white'
               }`}
             >
               <FileText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -117,10 +117,10 @@ export function Sidebar({
             <button
               type="button"
               onClick={() => setActiveTab('outline')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                 activeTab === 'outline'
-                  ? 'bg-white text-neutral-900 shadow-xs dark:bg-[#21262D] dark:text-[#F0F6FC]'
-                  : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200'
+                  ? 'bg-white text-neutral-950 shadow-xs dark:bg-slate-800 dark:text-white'
+                  : 'text-neutral-600 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white'
               }`}
             >
               <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
@@ -131,7 +131,7 @@ export function Sidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label="Panelni yopish"
-            className="ml-2 rounded-md p-1.5 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-[#21262D] dark:hover:text-neutral-100 lg:hidden"
+            className="ml-2 rounded-lg p-1.5 text-neutral-600 hover:bg-black/6 hover:text-neutral-950 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white lg:hidden"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -139,12 +139,12 @@ export function Sidebar({
 
         {activeTab === 'files' ? (
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="space-y-2 border-b border-neutral-200 p-3 dark:border-[#30363D]">
+            <div className="space-y-2 border-b border-black/8 p-3 dark:border-white/10">
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={onCreateDoc}
-                  className="flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white whitespace-nowrap transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white whitespace-nowrap transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 >
                   <FilePlus2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Yangi fayl</span>
@@ -152,7 +152,7 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={onOpenTemplates}
-                  className="flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-800 whitespace-nowrap transition-colors hover:bg-neutral-50 dark:border-[#30363D] dark:bg-[#21262D] dark:text-neutral-100 dark:hover:bg-[#30363D]"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-black/10 bg-white/70 px-2.5 py-1.5 text-xs font-medium text-neutral-800 whitespace-nowrap transition-colors hover:bg-white dark:border-white/12 dark:bg-slate-800/70 dark:text-neutral-100 dark:hover:bg-slate-800"
                 >
                   <Sparkles className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                   <span>Shablonlar</span>
@@ -162,7 +162,7 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={onOpenDiskFile}
-                  className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-neutral-200 bg-white/70 px-2 py-1.5 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-white dark:border-[#30363D] dark:bg-[#0D1117] dark:text-neutral-300 dark:hover:bg-[#21262D]"
+                  className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-black/8 bg-white/55 px-2 py-1.5 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-white/85 dark:border-white/10 dark:bg-slate-900/50 dark:text-neutral-200 dark:hover:bg-slate-800"
                 >
                   <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Fayl</span>
@@ -170,7 +170,7 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={onOpenDiskFolder}
-                  className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-neutral-200 bg-white/70 px-2 py-1.5 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-white dark:border-[#30363D] dark:bg-[#0D1117] dark:text-neutral-300 dark:hover:bg-[#21262D]"
+                  className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-black/8 bg-white/55 px-2 py-1.5 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-white/85 dark:border-white/10 dark:bg-slate-900/50 dark:text-neutral-200 dark:hover:bg-slate-800"
                 >
                   <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Papka</span>
@@ -180,7 +180,7 @@ export function Sidebar({
                   onClick={onUploadFallback}
                   title="Kompyuterdan fayl yuklash"
                   aria-label="Kompyuterdan fayl yuklash"
-                  className="rounded-lg border border-neutral-200 bg-white/70 px-2.5 py-1.5 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-white dark:border-[#30363D] dark:bg-[#0D1117] dark:text-neutral-300 dark:hover:bg-[#21262D]"
+                  className="rounded-xl border border-black/8 bg-white/55 px-2.5 py-1.5 text-xs font-medium text-neutral-700 whitespace-nowrap transition-colors hover:bg-white/85 dark:border-white/10 dark:bg-slate-900/50 dark:text-neutral-200 dark:hover:bg-slate-800"
                 >
                   Yuklash
                 </button>
@@ -191,7 +191,7 @@ export function Sidebar({
                   Fayllardan qidirish
                 </label>
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400"
+                  className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500"
                   aria-hidden="true"
                 />
                 <input
@@ -200,7 +200,7 @@ export function Sidebar({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Fayllardan qidirish..."
-                  className="w-full rounded-lg border border-neutral-200 bg-white py-1.5 pr-2.5 pl-8 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-blue-500 focus:outline-none dark:border-[#30363D] dark:bg-[#0D1117] dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                  className="w-full rounded-xl border border-black/10 bg-white/65 py-1.5 pr-2.5 pl-8 text-xs text-neutral-900 placeholder:text-neutral-500 focus:border-blue-500 focus:outline-none dark:border-white/12 dark:bg-slate-900/60 dark:text-neutral-100 dark:placeholder:text-neutral-400"
                 />
               </div>
             </div>
@@ -223,10 +223,10 @@ export function Sidebar({
                     return (
                       <li
                         key={doc.id}
-                        className={`group rounded-lg transition-colors ${
+                        className={`group rounded-xl transition-colors ${
                           isActive
-                            ? 'bg-white shadow-xs ring-1 ring-neutral-200 dark:bg-[#21262D] dark:ring-[#30363D]'
-                            : 'hover:bg-neutral-200/60 dark:hover:bg-[#21262D]/60'
+                            ? 'bg-white/85 shadow-xs ring-1 ring-black/8 dark:bg-slate-800/85 dark:ring-white/12'
+                            : 'hover:bg-white/50 dark:hover:bg-slate-800/45'
                         }`}
                       >
                         {editingId === doc.id ? (
@@ -238,13 +238,13 @@ export function Sidebar({
                               onChange={(e) => setDraftName(e.target.value)}
                               onKeyDown={(e) => handleRenameKey(e, doc.id)}
                               autoFocus
-                              className="min-w-0 flex-1 rounded border border-blue-500 bg-white px-2 py-1 text-xs text-neutral-900 focus:outline-none dark:bg-[#0D1117] dark:text-neutral-100"
+                              className="min-w-0 flex-1 rounded-lg border border-blue-500 bg-white px-2 py-1 text-xs text-neutral-900 focus:outline-none dark:bg-slate-900 dark:text-neutral-100"
                             />
                             <button
                               type="button"
                               aria-label="Nomni saqlash"
                               onClick={() => commitRename(doc.id)}
-                              className="rounded p-1 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950"
+                              className="rounded-lg p-1 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950"
                             >
                               <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -263,8 +263,8 @@ export function Sidebar({
                                 <span
                                   className={`truncate text-xs font-medium ${
                                     isActive
-                                      ? 'text-neutral-900 dark:text-white'
-                                      : 'text-neutral-700 dark:text-neutral-300'
+                                      ? 'text-neutral-950 dark:text-white'
+                                      : 'text-neutral-800 dark:text-neutral-200'
                                   }`}
                                 >
                                   {doc.name}
@@ -285,7 +285,7 @@ export function Sidebar({
                                 onClick={() => startRename(doc)}
                                 aria-label={`Fayl nomini o'zgartirish: ${doc.name}`}
                                 title="Nomini o'zgartirish"
-                                className="rounded p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-[#30363D] dark:hover:text-neutral-100"
+                                className="rounded p-1 text-neutral-500 hover:bg-black/6 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-100"
                               >
                                 <Pencil className="h-3 w-3" aria-hidden="true" />
                               </button>
@@ -307,7 +307,7 @@ export function Sidebar({
                                   onClick={() => setConfirmDeleteId(doc.id)}
                                   aria-label={`Faylni o'chirish: ${doc.name}`}
                                   title="O'chirish"
-                                  className="rounded p-1 text-neutral-500 hover:bg-red-50 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                                  className="rounded p-1 text-neutral-500 hover:bg-red-500/15 hover:text-red-600 dark:text-neutral-400 dark:hover:text-red-400"
                                 >
                                   <Trash2 className="h-3 w-3" aria-hidden="true" />
                                 </button>
@@ -340,10 +340,10 @@ export function Sidebar({
                           onCloseMobile();
                         }}
                         style={{ paddingLeft: `${Math.max(0, item.level - 1) * 12 + 8}px` }}
-                        className="flex w-full items-center justify-between gap-2 rounded-md py-1.5 pr-2 text-left text-xs text-neutral-700 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-[#21262D] dark:hover:text-white"
+                        className="flex w-full items-center justify-between gap-2 rounded-lg py-1.5 pr-2 text-left text-xs text-neutral-800 transition-colors hover:bg-white/60 hover:text-neutral-950 dark:text-neutral-200 dark:hover:bg-slate-800/60 dark:hover:text-white"
                       >
                         <span className="truncate">{item.text}</span>
-                        <span className="shrink-0 font-mono text-[10px] text-neutral-400 tabular-nums">
+                        <span className="shrink-0 font-mono text-[10px] text-neutral-500 tabular-nums">
                           {item.line}
                         </span>
                       </button>
